@@ -1,0 +1,74 @@
+# Tek komutla yerel kurulum:   docker compose up --build
+# Redis ile (çoklu API örneği):  docker compose --profile redis up --build
+# Canlı ortam:                   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+
+name: magaza
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: magaza
+      POSTGRES_USER: magaza
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-magaza}
+      TZ: Europe/Istanbul
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U magaza -d magaza"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    profiles: ["redis"]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Magaza.Api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__Default: "Host=postgres;Database=magaza;Username=magaza;Password=${POSTGRES_PASSWORD:-magaza};Maximum Pool Size=100"
+      Jwt__Key: ${JWT_KEY:-yerel-docker-icin-gecici-anahtar-canlida-mutlaka-degistirin}
+      App__WebBaseUrl: ${SITE_URL:-http://localhost:3000}
+      App__SwaggerUi: ${SWAGGER_UI:-true}
+      Redis__Connection: ${REDIS_CONNECTION:-}
+      Seed__AdminEmail: ${ADMIN_EMAIL:-yonetici@magaza.local}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:-Yonetici.12345!}
+      Seed__DemoData: ${DEMO_DATA:-true}
+    volumes:
+      - media:/data/media
+      - keys:/data/keys
+    ports:
+      - "5080:8080"
+
+  web:
+    build:
+      context: web
+      args:
+        API_INTERNAL_URL: http://api:8080
+        SITE_URL: ${SITE_URL:-http://localhost:3000}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  media:
+  keys:

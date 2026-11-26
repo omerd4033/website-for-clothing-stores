@@ -1,0 +1,41 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# Caddy, DOMAIN için Let's Encrypt sertifikasını otomatik alır ve yeniler.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# API, SignalR (WebSocket) ve görseller doğrudan API'ye gider (Next'i atlar).
+	@api path /api/* /hubs/* /health /openapi/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+
+	# Görseller: içerik adresli dosya adları → 1 yıl değişmez önbellek (CDN dostu).
+	handle /media/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		reverse_proxy api:8080
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# www → çıplak alan adı
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

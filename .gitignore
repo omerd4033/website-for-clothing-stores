@@ -1,0 +1,22 @@
+bin/
+obj/
+.vs/
+*.user
+.build-check/
+
+# yerel veriler
+.pgdata/
+.pglog/
+data/
+backups/
+src/Magaza.Api/data/
+*.log
+.install.log
+
+.env
+!.env.example
+
+# web
+web/node_modules/
+web/.next/
+web/next-env.d.ts

@@ -1,0 +1,6 @@
+* text=auto
+# Konteyner içinde çalışan dosyalar her zaman LF olmalı.
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf

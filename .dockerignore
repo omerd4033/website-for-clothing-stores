@@ -1,0 +1,12 @@
+**/bin
+**/obj
+web
+tests
+.pgdata
+.pglog
+.build-check
+backups
+data
+*.log
+.git
+.env
